@@ -45,7 +45,7 @@ For each project, note these from the dashboard (**Project Settings**):
 - **Publishable key** (starts `sb_publishable_`), under **API Keys**.
 - **Secret key** (starts `sb_secret_`), under **API Keys**. Treat it like a password: it bypasses all security rules.
 
-Free projects pause after about a week with no activity. If the dev project pauses, open it in the dashboard and press **Restore**.
+Free projects pause after about a week with too little activity, which takes the game down. A scheduled job keeps both awake: see [Keeping the databases awake](#keeping-the-databases-awake).
 
 ## 3. Create a Supabase access token
 
@@ -280,12 +280,24 @@ A sample file with three `TEST:` rows is in `samples/places-sample.csv` (dev dat
 | `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, Vercel | No | The Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local`, Vercel | No (safe in the browser; RLS protects data) | Supabase publishable key |
 | `SUPABASE_SECRET_KEY` | `.env.local`, Vercel | **Yes** | Supabase secret key. Server only, bypasses RLS |
+| `KEEP_AWAKE_DEV_URL` | Vercel, **Production** only | No | The **dev** project URL, so the keep-awake job can reach it |
+| `KEEP_AWAKE_DEV_PUBLISHABLE_KEY` | Vercel, **Production** only | No | The **dev** publishable key, for the same job |
 | `SUPABASE_DEV_PROJECT_REF` | `.env.local` only | No | Used by `npm run db:*` scripts |
 | `SUPABASE_PROD_PROJECT_REF` | `.env.local` only | No | Used by `npm run db:push:prod` |
 | `SUPABASE_ACCESS_TOKEN` | `.env.local` only | **Yes** | Personal access token for the `npm run db:*` scripts |
 | `SUPABASE_DEV_DB_PASSWORD` | `.env.local` only | **Yes** | Dev database password for the `npm run db:*` scripts |
 
 Vercel sets `VERCEL_ENV` itself; the app uses it to tell production from previews.
+
+## Keeping the databases awake
+
+Supabase pauses free projects after a week with little activity. `vercel.json` schedules `/api/keep-awake` every four hours on the production deployment, which runs one small query on each database. Supabase says a few requests a day are typically enough, but doesn't guarantee it; only a paid plan rules pausing out.
+
+Production needs no setup. To cover dev too, add `KEEP_AWAKE_DEV_URL` and `KEEP_AWAKE_DEV_PUBLISHABLE_KEY` in Vercel (**Production** only), then redeploy. Never add the dev secret key there: the public key can only call `ping()`, which reads no tables.
+
+**Check it:** open `/api/keep-awake` on the live site. Both databases should say `"ok"` (`"not configured"` for dev means the two variables are missing). Past runs are in Vercel under **Schedules**, where **Run Schedule** starts one now.
+
+If a project pauses anyway (Supabase emails a warning first), open it in the Supabase dashboard and resume it. Data is kept, and it can be restored for up to a year.
 
 ## Launch
 

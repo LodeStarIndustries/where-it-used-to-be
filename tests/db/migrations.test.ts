@@ -108,6 +108,11 @@ describe("migrations on a fresh database", () => {
       },
     );
 
+    it("anon can call ping(), which the keep-awake job uses", async () => {
+      const { rows } = await asRole(db, "anon", null, "select public.ping() is not null as awake");
+      expect(rows).toEqual([{ awake: true }]);
+    });
+
     it.each(["sites", "places", "daily_puzzles"])("a signed-in player sees no rows in %s", async (table) => {
       const { rows } = await asRole(db, "authenticated", PLAYER, `select * from public.${table}`);
       expect(rows).toHaveLength(0);
