@@ -242,7 +242,8 @@ The master Google Sheet is the source of truth. Import straight from it whenever
 2. Open the tab with your places and copy the address from the browser.
 3. **Admin → Import & export**: paste the link and press **Check the sheet**. Nothing is saved yet. Each row shows what will happen:
    - **New draft**: a name that isn't in the database yet. If its coordinates are within 30 m of an existing site, you can choose to share that site.
-   - **Update**: a place that's already here (matched by name, capitals ignored), with the fields that will change. Its status (draft, live, retired) and verification don't change. A blank cell never erases anything, so pins you dropped in the admin stay when the sheet has no coordinates.
+   - **Update**: a place that's already here (matched by name, capitals ignored), with the fields that will change. Its status (draft, live, retired) and verification don't change. A blank cell never erases anything.
+   - **Pins:** the sheet's coordinates only pin places that don't have a pin yet. Once a place has one, the admin map owns it and an import never moves it, so you can re-import safely after adjusting pins. Where the sheet's coordinates differ, the row says **Kept the pin from the admin**; to move a pin, drag it in the admin.
    - **No change**, or **Skipped** with the errors to fix in the sheet. Each name may appear only once.
    - The sheet's extra columns (`verified_by_mike`, `import_check`, `checked_from`) are ignored.
 4. Press the import button (it says how many it will add and update).

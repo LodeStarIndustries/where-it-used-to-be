@@ -2,9 +2,12 @@
 // new place, a change to an existing place (matched by name, ignoring case), or
 // unchanged. Pure, so it's easy to test.
 //
-// Blank cells never erase: a blank in the sheet keeps what the database has.
-// That's what keeps pins dropped in the admin when the sheet has no coordinates,
-// and it protects anything else filled in through the admin.
+// Blank cells never erase: a blank in the sheet keeps what the database has,
+// which protects anything filled in through the admin.
+//
+// Pins are the exception to "sheet values win": once a place has a pin, the
+// admin map owns it. Sheet coordinates only pin places that have none, so a
+// re-import never moves a pin that was placed or adjusted by hand.
 import type { CsvRow } from "./csv";
 import type { PlaceInput } from "./place-schema";
 
@@ -31,6 +34,9 @@ export type PlannedRow =
     }
   | { line: number; name: string; kind: "same"; id: string; warnings: string[] };
 
+/** Starts the warning on rows whose sheet coordinates were ignored in favour of the admin's pin. */
+export const PIN_KEPT = "Kept the pin from the admin.";
+
 export const nameKey = (name: string) => name.trim().toLowerCase();
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -39,10 +45,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 const sourcesKey = (list: PlaceInput["sources"]) => JSON.stringify(list.map((x) => [x.label, x.url]));
 const near = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) < 1e-7);
 
-/** The sheet row laid over the existing place: sheet values win, blanks keep the existing value. */
+const hasPin = (p: PlaceInput) => p.lat !== null && p.lng !== null;
+
+/**
+ * The sheet row laid over the existing place: sheet values win, blanks keep the
+ * existing value. Pins are the exception: an existing pin is always kept.
+ */
 export function mergeOver(existing: PlaceInput, sheet: PlaceInput): PlaceInput {
   const keep = <T,>(v: T | null, old: T | null) => (v === null ? old : v);
-  const pinned = sheet.lat !== null && sheet.lng !== null;
+  const pinned = !hasPin(existing) && hasPin(sheet);
   return {
     name: sheet.name,
     category: sheet.category,
@@ -113,6 +124,9 @@ export function planImport(rows: CsvRow[], existing: ExistingPlace[]): PlannedRo
     const { fields, siteChanged } = changedFields(match.place, merged);
     // "Needs a pin" only matters for rows that still have no pin after merging.
     const warnings = r.warnings.filter((w) => !w.startsWith("Needs a pin") || merged.lat === null);
+    if (hasPin(match.place) && hasPin(r.place) && (!near(match.place.lat, r.place.lat) || !near(match.place.lng, r.place.lng))) {
+      warnings.push(`${PIN_KEPT} The sheet's coordinates differ; to move it, drag the pin in the admin.`);
+    }
     if (fields.length === 0) return { ...base, kind: "same", id: match.id, warnings };
     if (siteChanged && match.siteSiblings.length) {
       warnings.push(`Shares its site with ${match.siteSiblings.join(", ")}, so address, pin and notes changes apply there too.`);
