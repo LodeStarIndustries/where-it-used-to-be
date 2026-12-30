@@ -9,6 +9,7 @@ import {
   type ImportPreview,
   type ImportPreviewRow,
 } from "@/lib/admin/actions";
+import { PIN_KEPT } from "@/lib/admin/sync";
 import { Pill, adminButton, adminButtonSecondary, adminInput, adminLabel, adminTextarea } from "./ui";
 
 // The sheet link is remembered in this browser only. The repo is public, so it never goes in the code.
@@ -103,6 +104,7 @@ export function ImportTool() {
   const unchanged = rows.filter((r) => r.kind === "same").length;
   const withErrors = rows.filter((r) => r.kind === "error").length;
   const needPin = rows.filter((r) => r.kind !== "error" && r.warnings.some((w) => w.startsWith("Needs a pin"))).length;
+  const pinsKept = rows.filter((r) => r.warnings.some((w) => w.startsWith(PIN_KEPT))).length;
   const canImport = preview && preview.fileErrors.length === 0 && added.length + updates.length > 0;
   const importLabel = [
     added.length ? `add ${plural(added.length, "draft")}` : null,
@@ -232,6 +234,11 @@ export function ImportTool() {
               <Pill tone="retired">{unchanged} unchanged</Pill>
               <Pill tone="warn">{withErrors} with errors (skipped)</Pill>
               {needPin > 0 && <span className="text-body">{plural(needPin, "place")} will need a pin</span>}
+              {pinsKept > 0 && (
+                <span className="text-body">
+                  {plural(pinsKept, "pin")} kept where the sheet differs
+                </span>
+              )}
               {source && <span className="text-secondary">· {source}</span>}
             </div>
           )}

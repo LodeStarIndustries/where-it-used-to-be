@@ -13,7 +13,7 @@ async function Import() {
         <p className="mb-4 text-[14px] text-body">
           Run this whenever the sheet changes. Rows are matched to places by name (capitals don&apos;t matter). New
           names become <strong>drafts</strong>; places already here get the sheet&apos;s changes, keeping their status.
-          A blank cell never erases anything, so pins you dropped here stay when the sheet has no coordinates. Rows
+          A blank cell never erases anything. Pins are never moved: the sheet’s coordinates only pin places that don’t have one yet. Rows
           without a pin are flagged &ldquo;needs pin&rdquo;; addresses are never looked up automatically. You see every
           row first, and nothing is saved until you press the import button. Extra columns, like{" "}
           <code>verified_by_mike</code>, are ignored.

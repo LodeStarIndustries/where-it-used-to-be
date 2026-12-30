@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkCsv, CSV_COLUMNS } from "./csv";
 import type { PlaceInput } from "./place-schema";
-import { planImport, type ExistingPlace } from "./sync";
+import { PIN_KEPT, planImport, type ExistingPlace } from "./sync";
 
 const header = CSV_COLUMNS.join(",");
 const blank: PlaceInput = {
@@ -61,14 +61,37 @@ describe("planImport", () => {
     expect(p.warnings.some((w) => w.startsWith("Needs a pin"))).toBe(false);
   });
 
-  it("moves the pin when the sheet has coordinates, and warns about shared sites", () => {
-    const plan = planImport(rows("Moved,bar,,45.28,-66.05,,,,,,,,,,,,,,"), [
-      existing("a", { name: "Moved", lat: 45.27, lng: -66.06 }, ["Next Door Cafe"]),
+  it("never moves an existing pin, and says so when the sheet's coordinates differ", () => {
+    const plan = planImport(rows("Moved,bar,,45.28,-66.05,,,,,,,,,,,,,,", "Matching,bar,,45.27,-66.06,,,,,,,,,,,,,,"), [
+      existing("a", { name: "Moved", lat: 45.27, lng: -66.06 }),
+      existing("b", { name: "Matching", lat: 45.27, lng: -66.06 }),
+    ]);
+    const [moved, matching] = plan;
+    if (moved.kind !== "same" || matching.kind !== "same") throw new Error(`${moved.kind} ${matching.kind}`);
+    expect(moved.warnings.some((w) => w.startsWith(PIN_KEPT))).toBe(true);
+    expect(matching.warnings).toEqual([]);
+  });
+
+  it("keeps the admin's pin while still applying the row's other changes", () => {
+    const plan = planImport(rows("Moved,bar,,45.28,-66.05,,,1990,,,,,,,,,,,"), [
+      existing("a", { name: "Moved", lat: 45.27, lng: -66.06 }),
+    ]);
+    const p = plan[0];
+    if (p.kind !== "update") throw new Error(p.kind);
+    expect(p.changes).toEqual(["years"]);
+    expect(p.place).toMatchObject({ lat: 45.27, lng: -66.06, yearOpened: 1990 });
+  });
+
+  it("pins a place that has no pin from the sheet, and warns about shared sites", () => {
+    const plan = planImport(rows("Unpinned,bar,,45.28,-66.05,,,,,,,,,,,,,,"), [
+      existing("a", { name: "Unpinned" }, ["Next Door Cafe"]),
     ]);
     const p = plan[0];
     if (p.kind !== "update") throw new Error(p.kind);
     expect(p.changes).toEqual(["pin"]);
+    expect(p.place).toMatchObject({ lat: 45.28, lng: -66.05 });
     expect(p.warnings.join(" ")).toContain("Next Door Cafe");
+    expect(p.warnings.some((w) => w.startsWith(PIN_KEPT))).toBe(false);
   });
 
   it("refuses a name two database places share, and passes row errors through", () => {
